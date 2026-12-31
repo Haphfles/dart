@@ -1,0 +1,24 @@
+// Looking round with your own head. A small turn of the head is a big turn of the view, because your eyes must stay on the screen.
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, STILL = .045, GAIN = 3.4, NOD = 2.6;
+const wide = (a, gain, max) => { const b = Math.max(0, Math.abs(a) - STILL) * gain; return Math.sign(a) * max * Math.tanh(b / max); }; // still in the middle, soft at the ends
+export class Head {
+  constructor(tell = () => {}) { this.tell = tell; this.state = 'Off'; this.x = this.y = 0; this.raw = null; this.mid = null; this.n = 0; this.busy = false; this.seen = 0; this.run = 0;
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.state !== 'Off') { this.nap = true; this.stop(); } else if (!document.hidden && this.nap) { this.nap = false; this.start(true); } }); addEventListener('pagehide', () => this.stop()); }
+  set(s, msg) { this.state = s; this.tell(s, msg); }
+  toggle() { this.nap = false; return this.state === 'Off' ? this.start() : (this.stop(), this.tell('Off', 'Camera off')); }
+  async start(quiet) {
+    const run = ++this.run, gone = () => run !== this.run, fail = m => { if (!gone()) { this.stop(); this.tell('Off', m); } }; if (!navigator.mediaDevices?.getUserMedia) return fail('The camera only works on a page that starts with https.'); this.set('Starting', quiet ? '' : 'Starting the camera');
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30 } } }); } catch (e) { return fail(e.name === 'NotAllowedError' ? 'The camera was not allowed. You can allow it in the settings of your browser.' : e.name === 'NotFoundError' ? 'No camera found.' : 'The camera did not start.'); }
+    if (gone()) return s.getTracks().forEach(t => t.stop()); this.cam = s; s.getVideoTracks()[0].addEventListener('ended', () => fail('The camera stopped.')); const v = this.v ||= Object.assign(document.createElement('video'), { muted: true, playsInline: true }); v.setAttribute('playsinline', ''); v.srcObject = s;
+    try { await Promise.all([v.play(), this.wake()]); } catch (e) { console.warn('head', e); return fail('Your face could not be read on this device.'); } if (gone()) return;
+    this.mid = this.raw = null; this.n = 0; this.busy = false; this.vt = -1; this.seen = performance.now() + 9000; this.sent = 0; this.quiet = quiet; this.set('On', quiet ? '' : 'Look straight ahead. The picture never leaves this device.'); } // the first look takes a few seconds
+  // the reader is big, so it is fetched once, the first time somebody asks for it
+  wake() { return this.ready ||= new Promise((ok, no) => { const w = this.w = new Worker(new URL('./head-worker.js', import.meta.url)), drop = e => { this.ready = null; this.w = null; w.terminate(); no(e); }; w.onerror = e => drop(Error(e.message || 'worker')); w.onmessage = ({ data: d }) => { if (d.ready) return ok(); if (d.failed && this.state !== 'On') return drop(Error(d.failed)); this.busy = false; this.read(d); }; w.postMessage('load'); }); }
+  stop() { this.run++; this.cam?.getTracks().forEach(t => t.stop()); this.cam = null; if (this.v) this.v.srcObject = null; this.raw = null; this.state = 'Off'; }
+  read(d) { if (this.state !== 'On' && this.state !== 'No face') return; if (d.yaw === undefined) return; this.seen = performance.now(); this.ms = d.ms; this.raw = [d.yaw, d.pitch]; if (this.state === 'No face') this.set('On');
+    if (this.n < 12) { if (this.mid && this.raw.some((v, i) => Math.abs(v - this.mid[i]) > .09)) this.centre(); this.n++; this.mid = this.mid ? this.mid.map((v, i) => v + (this.raw[i] - v) / this.n) : [...this.raw]; if (this.n === 12 && !this.quiet) { this.quiet = true; this.set('On', 'Ready. Turn your head to look round.'); } } else for (const i of [0, 1]) { const a = this.raw[i] - this.mid[i]; if (Math.abs(a) < .1) this.mid[i] += a * .004; } } // people slide about in their chairs: the middle follows, slowly
+  centre() { this.n = 0; this.mid = null; }
+  step(dt) {
+    const v = this.v, on = this.state === 'On' || this.state === 'No face', now = performance.now(); if (on && !this.busy && now - this.sent > 45 && v.readyState > 1 && v.currentTime !== this.vt) { this.sent = now; this.vt = v.currentTime; this.busy = true; const run = this.run; createImageBitmap(v).then(pic => { if (run === this.run && this.w) this.w.postMessage({ pic }, [pic]); else { pic.close(); this.busy = false; } }, () => this.busy = false); }
+    if (this.state === 'On' && now - this.seen > 2500) this.set('No face', 'I can’t see your face. More light helps.'); const lost = !on || !this.raw || !this.mid || this.n < 12 || now - this.seen > 700, X = lost ? 0 : wide(this.raw[0] - this.mid[0], GAIN, 1.9), Y = lost ? 0 : wide(this.raw[1] - this.mid[1], NOD, .9), k = 1 - Math.exp(-dt * (lost ? 2.5 : 9)); this.x += (X - this.x) * k; this.y += (Y - this.y) * k; }
+}

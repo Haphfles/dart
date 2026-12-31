@@ -1,0 +1,8 @@
+// Reads which way a face is turned, on a thread of its own so the ride never waits for it. Pictures come in, two angles go out, nothing is kept or sent anywhere.
+self.window = self; let lm = null, last = 0;
+const unzip = async (s, type) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const a = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); return type ? URL.createObjectURL(new Blob([a], { type })) : new Uint8Array(a); };
+async function load() { importScripts('../assets/face.js'); const B = self.FACEB, [wasmLoaderPath, wasmBinaryPath, model] = await Promise.all([unzip(B.js, 'text/javascript'), unzip(B.wasm, 'application/wasm'), unzip(B.task)]); self.FACEB = null;
+  const mk = delegate => self.FACEV.FaceLandmarker.createFromOptions({ wasmLoaderPath, wasmBinaryPath }, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: 'VIDEO', numFaces: 1, outputFacialTransformationMatrixes: true }); try { lm = await mk('GPU'); } catch { lm = await mk('CPU'); } }
+onmessage = async e => { if (e.data === 'load') { try { await load(); postMessage({ ready: true }); } catch (x) { postMessage({ failed: String(x?.message || x) }); } return; }
+  const { pic } = e.data; let m = null; const t = last = Math.max(last + 1, performance.now()); try { m = lm.detectForVideo(pic, t).facialTransformationMatrixes?.[0]?.data; } catch (x) { postMessage({ failed: String(x?.message || x) }); } pic.close();
+  postMessage(m ? { yaw: Math.atan2(m[8], m[10]), pitch: Math.asin(Math.max(-1, Math.min(1, m[9] / (Math.hypot(m[8], m[9], m[10]) || 1)))), ms: performance.now() - t } : { none: true }); };

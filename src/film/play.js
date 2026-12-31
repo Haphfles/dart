@@ -1,0 +1,24 @@
+// Playful ways of drawing the bay: plain blocks, a manga page, a comic, and an old travel poster.
+// The light and the lines are made with the picture itself (core.js, post.js); this file does what comes after: focus, ink and paper.
+import * as THREE from 'three';
+import { U, LITE, NOISE, passMat, pass, RT } from './core.js';
+const HEAD = NOISE + `uniform sampler2D t,tDepth; uniform vec2 uZ,uPx; uniform float uF,uF1,uNight,uK,uIn; uniform vec3 uP0,uP1,uP2,uP3; float dz(vec2 u){ return uZ.y/(textureLod(tDepth,u,0.).r*2.-1.+uZ.x); } float lum(vec3 c){ return dot(c,vec3(.27,.60,.13)); } vec3 S(vec2 u){ return min(textureLod(t,u,0.).rgb,vec3(1.6)); } vec3 gam(vec3 c){ return pow(clamp(c,0.,1.),vec3(1./2.2)); } `;
+export class Play {
+  constructor(r, post, looks) { this.r = r; this.k = looks; const g = v => ({ value: v }), u = this.u = { t: g(null), tDepth: post.u.tDepth, uZ: g(new THREE.Vector2()), uPx: g(new THREE.Vector2()), uF: g(60), uF1: g(0), uK: g(1), uIn: g(0), uNight: U.uNight, uP0: g(new THREE.Vector3()), uP1: g(new THREE.Vector3()), uP2: g(new THREE.Vector3()), uP3: g(new THREE.Vector3()) }, M = s => passMat(HEAD + s, u); this.focus = 60;
+    this.m = {
+      // plain blocks: nothing is added, the colours are only made clean
+      blocks: M(`void main(){ vec3 c=S(vUv); c=c*1.12/(1.+c*.12); float l=lum(c); c=max(vec3(0.),mix(vec3(l),c,1.14)); c=gam(c); c=mix(c,c*c*(3.-2.*c),.12); c+=(h21(gl_FragCoord.xy+uFrame)-.5)*.006; oC=vec4(c,1.); }`),
+      // black ink on white paper: solid black, two sizes of dots, and bare paper. Lines rush in from the edges when the train is fast
+      manga: M(`float dots(vec2 p,float cell,float k){ p=mat2(.7071,.7071,-.7071,.7071)*p/cell; float d=length(fract(p)-.5),r=sqrt(k)*.62,a=.9/cell; return smoothstep(r+a,r-a,d)*step(.004,k); }
+        void main(){ vec2 e=uPx*1.1*uK; float l=lum(gam(S(vUv))),lx=lum(gam(S(vUv+vec2(e.x,0.))))-lum(gam(S(vUv-vec2(e.x,0.)))),ly=lum(gam(S(vUv+vec2(0.,e.y))))-lum(gam(S(vUv-vec2(0.,e.y)))),ed=smoothstep(.16,.34,length(vec2(lx,ly))); bool sky=textureLod(tDepth,vUv,0.).r>=1.; float t=clamp((l-.5)*1.25+.5,0.,1.),far=smoothstep(250.,1100.,dz(vUv)); vec2 p=gl_FragCoord.xy/uK; float tone=sky?.30*smoothstep(.70,.38,t):t<.17?1.:t<.36?mix(.42,.30,far):t<.52?.17:t<.62?.06:0.; if(sky&&uNight>.5) tone=1.-smoothstep(.10,.55,t); float ink=tone>.95?1.:dots(p,tone>.3?3.6:4.4,tone); ink=max(ink,sky?0.:ed*(1.-.6*far));
+        if(uF1>0.){ vec2 q=(vUv-vec2(.5,.52))*vec2(uPx.y/uPx.x,1.); float a=atan(q.y,q.x)*38.,i=floor(a),h=h11(mod(i,239.)+floor(uTime*14.)*7.),r=length(q)/(.5*length(vec2(uPx.y/uPx.x,1.))),w=(r-(1.02-.42*uF1*h))*(.55+.6*h); ink=mix(ink,1.,step(.45,h)*smoothstep(0.,.02,w-abs(fract(a)-.5)*.42)); }
+        vec3 c=mix(vec3(.975,.968,.945),vec3(.055,.052,.065),ink); oC=vec4(c,1.); }`),
+      // ink on bright paper. The dark parts are printed in dots
+      comic: M(`void main(){ vec3 c=gam(S(vUv)); float l=lum(c); c=max(vec3(0.),mix(vec3(l),c,1.38)); float n=6.,q=l*n,f=floor(q),e=smoothstep(.36,.64,q-f); float l2=(f+e)/n; c*=mix(1.,l2/max(l,.02),.55); vec2 p=gl_FragCoord.xy/(5.2*uK); p=mat2(.7071,.7071,-.7071,.7071)*p; float d=length(fract(p)-.5),t=smoothstep(.42,.12,l2)*.50; c*=1.-.20*smoothstep(t+.10,t-.10,d)*step(.02,t)*(1.-uIn*.6); c=mix(c,vec3(1.,.985,.94),.05); c=c*.95+vec3(.05,.045,.035); oC=vec4(c,1.); }`),
+      // four inks, cut shapes and paper
+      poster: M(`void main(){ vec3 s=vec3(0.); for(int i=0;i<4;i++) s+=S(vUv+(vec2(float(i&1),float(i>>1))-.5)*1.3*uK*uPx); s=gam(s*.25); float l=lum(s),n=9.; l=clamp((l-.5)*1.12+.5,0.,1.); float q=l*n,f=floor(q); l=(f+smoothstep(.30,.70,q-f))/n; vec3 m=l<.30?mix(uP0,uP1,l/.30):l<.62?mix(uP1,uP2,(l-.30)/.32):mix(uP2,uP3,(l-.62)/.38); float l0=lum(s); vec3 h=max(vec3(0.),l+(s-l0)*1.75); vec3 c=mix(m,h,.52); vec2 p=gl_FragCoord.xy/uK; float gr=vq(p*.55)+.6*vq(p*1.3+9.)-.8; c+=gr*.045*(1.-.5*l); c*=.985+.03*vq(p*.035); oC=vec4(clamp(c,0.,1.),1.); }`),
+    }; }
+  fresh() { } size(w, h) { if (this.w === w && this.h === h) return; this.src?.dispose(); this.w = w; this.h = h; this.src = RT(w, h); }
+  target() { const c = this.r.domElement; this.size(c.width, c.height); return this.src; }
+  draw(cam) { const u = this.u, P = cam.projectionMatrix.elements; u.t.value = this.src.texture; u.uZ.value.set(P[10], P[14]); u.uPx.value.set(1 / this.w, 1 / this.h); u.uK.value = this.h / 900; u.uF.value = this.focus; const n = U.uNight.value, y = U.uSunDir.value.y, low = (1 - THREE.MathUtils.smoothstep(y, .06, .42)) * (1 - n), I = [[[.07, .19, .30], [.15, .17, .33], [.045, .06, .16]], [[.13, .46, .50], [.70, .34, .38], [.10, .18, .36]], [[.93, .72, .50], [1, .62, .40], [.36, .42, .56]], [[1, .96, .86], [1, .92, .74], [1, .86, .60]]]; [u.uP0, u.uP1, u.uP2, u.uP3].forEach((q, i) => q.value.set(...[0, 1, 2].map(c => I[i][0][c] * (1 - n - low) + I[i][1][c] * low + I[i][2][c] * n))); pass(this.r, this.m[this.k.L.play], null); }
+}
