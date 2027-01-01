@@ -28,7 +28,7 @@ body.bare :is(.ride,.build,#strip,#modes,#menu,#title){display:none!important}bo
 @media(hover:none){:is(#keys,#low) .k{display:none}}@media(hover:hover){:is(#keys,#low) .t{display:none}}
 /* the name */
 #title{position:fixed;inset:0;z-index:3;display:grid;place-items:center;padding:60px 20px;text-align:center;overflow:hidden;background:linear-gradient(transparent 62%,rgba(10,14,20,.6) 92%);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}body[data-mode=title] #title,body.idle #title{opacity:1;visibility:visible;transition:opacity .9s}.idle .i0,body:not(.idle) .i1{display:none}
-#title h1{line-height:0}#title h1 svg{width:min(80vw,760px);height:auto;max-height:36vh}
+#title h1{line-height:0}#title .sub{transform-origin:268px 130px}@media(max-width:760px){#title h1 svg{overflow:visible}#title .sub{transform:scale(1.35)}}/* the painted track is bright just behind the name: the whole middle of the picture is a little darker there */body[data-look=paint] #title{background:linear-gradient(transparent 30%,rgba(10,14,20,.42) 46%,rgba(10,14,20,.42) 58%,rgba(10,14,20,.25) 70%,rgba(10,14,20,.6) 92%)}#title h1 svg{width:min(80vw,760px);height:auto;max-height:36vh}
 #low{position:absolute;left:20px;right:20px;bottom:calc(32px + var(--e));display:grid;justify-items:center;gap:8px;font-size:15px}.idle #low{bottom:calc(76px + var(--e))}#low b{font-weight:700}#note:empty{display:none}#tip{color:inherit;opacity:0;transition:opacity .5s;font-size:14px;min-height:28px;padding:0 12px}#tip.on{opacity:.75;pointer-events:auto}body.idle:has(#keys:not(.off)) #low{visibility:hidden}
 /* top right: ride, build, look with your head, menu */
 #modes{position:fixed;z-index:6;right:var(--side);top:calc(12px + var(--t));display:flex;gap:2px;padding:3px}#modes button{display:flex;align-items:center;height:40px;padding:0 11px}
@@ -59,8 +59,8 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:28px
 @media(max-width:760px){body:has(#menu:not([hidden])) #stop{visibility:hidden}#stop{top:calc(66px + var(--t))}#say{top:calc(122px + var(--t))}#hint{display:none}#panel{width:auto;right:var(--side)}#panel label{height:32px}#tools{bottom:auto;top:calc(66px + var(--t))}#keys,.idle #low{bottom:calc(182px + var(--e))}body[data-mode=ride]:not(.desk) #strip{left:calc(var(--side) + 112px);width:calc(100% - 2*var(--side) - 112px)}#speed{width:104px;padding:0 12px}}
 @media(max-width:360px){#modes button{padding:0 7px}}
 @media(max-height:480px){#hint,#keys{display:none}#menu,#panel{max-height:calc(100dvh - 78px);overflow-y:auto}#panel{bottom:66px;width:300px;padding-top:8px}#panel label{height:28px}#panel .grid button{padding:5px 2px 4px}#where{padding-bottom:2px}#title h1 svg{max-height:34vh}#low{bottom:12px}}
-/* the switch that links all the games (shared file, never copied here): on the opening screen only */
-body:not([data-mode=title]) #by,body.bare #by,body:has(#end.on) #by{display:none}#by{--ink:var(--cream);--inv:#1b2529;text-shadow:0 1px 8px #000a}#by svg{filter:drop-shadow(0 0 3px #0008)}body:has(#by.on) #low{visibility:hidden}@media(max-width:760px){body:has(#by.on) #title{visibility:hidden}}
+/* the switch that links all the games (shared file, never copied here): whenever the logo is on screen. During a ride it sits above the speed and the line */
+body:not([data-mode=title],.idle) #by,body:has(#menu:not([hidden])) #by,body.bare #by,body:has(#end.on) #by{display:none}body.idle #by{bottom:calc(74px + var(--e));left:var(--side)}#by{--ink:var(--cream);--inv:#1b2529;text-shadow:0 1px 8px #000a}#by svg{filter:drop-shadow(0 0 3px #0008)}body:has(#by.on) #low{visibility:hidden}@media(max-width:760px){body:has(#by.on) #title{visibility:hidden}#by div{background:var(--sign);border-radius:16px;padding:14px 20px 6px;text-shadow:none}}
 </style></head><body>
 <canvas id="c" tabindex="-1" aria-label="Dublin Bay with the DART coaster"></canvas>
 <svg id="lib" aria-hidden="true"><defs>
@@ -89,7 +89,7 @@ body:not([data-mode=title]) #by,body.bare #by,body:has(#end.on) #by{display:none
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M5.500 15L12 8.500l6.500 6.500"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M5.500 9l6.500 6.500L18.500 9"/></symbol>
 </defs></svg>
 <div id="load"><canvas aria-hidden="true"></canvas><span role="status">Loading</span></div>
-<main id="title"><h1 aria-label="DART"></h1><div id="low"><span id="note"></span><span class="k">Press <b>W</b> to ride</span><span class="t"><span class="i0">Tap to ride</span><span class="i1">Hold <svg class="i" aria-hidden="true"><use href="#i-up"/></svg> to ride</span></span><button id="tip" data-act="look"></button></div></main>
+<main id="title"><h1 aria-label="DART Vibing"></h1><div id="low"><span id="note"></span><span class="k">Press <b>W</b> to ride</span><span class="t"><span class="i0">Tap to ride</span><span class="i1">Hold <svg class="i" aria-hidden="true"><use href="#i-up"/></svg> to ride</span></span><button id="tip" data-act="look"></button></div></main>
 <div id="stop" class="ride sign name" aria-live="off"><div id="en"></div><div id="ga" lang="ga"></div></div>
 <div id="speed" class="ride sign"><span id="kmh">0</span>km/h</div>
 <div id="keys" class="ride sign"><span class="k"><b>W</b> drive<b>Shift</b> turbo<b>S</b> brake</span><span class="t">Hold the big arrow to drive</span></div>
