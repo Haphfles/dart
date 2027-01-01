@@ -59,6 +59,8 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:28px
 @media(max-width:760px){body:has(#menu:not([hidden])) #stop{visibility:hidden}#stop{top:calc(66px + var(--t))}#say{top:calc(122px + var(--t))}#hint{display:none}#panel{width:auto;right:var(--side)}#panel label{height:32px}#tools{bottom:auto;top:calc(66px + var(--t))}#keys,.idle #low{bottom:calc(182px + var(--e))}body[data-mode=ride]:not(.desk) #strip{left:calc(var(--side) + 112px);width:calc(100% - 2*var(--side) - 112px)}#speed{width:104px;padding:0 12px}}
 @media(max-width:360px){#modes button{padding:0 7px}}
 @media(max-height:480px){#hint,#keys{display:none}#menu,#panel{max-height:calc(100dvh - 78px);overflow-y:auto}#panel{bottom:66px;width:300px;padding-top:8px}#panel label{height:28px}#panel .grid button{padding:5px 2px 4px}#where{padding-bottom:2px}#title h1 svg{max-height:34vh}#low{bottom:12px}}
+/* the switch that links all the games (shared file, never copied here): on the opening screen only */
+body:not([data-mode=title]) #by,body.bare #by,body:has(#end.on) #by{display:none}#by{--ink:var(--cream);--inv:#1b2529;text-shadow:0 1px 8px #000a}#by svg{filter:drop-shadow(0 0 3px #0008)}body:has(#by.on) #low{visibility:hidden}@media(max-width:760px){body:has(#by.on) #title{visibility:hidden}}
 </style></head><body>
 <canvas id="c" tabindex="-1" aria-label="Dublin Bay with the DART coaster"></canvas>
 <svg id="lib" aria-hidden="true"><defs>
@@ -102,4 +104,4 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:28px
 <div id="tools" class="build sign grid" style="--n:3"><button data-act="test"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Ride here</button><button data-act="fresh"><svg class="i" aria-hidden="true"><use href="#i-new"/></svg>New</button><button data-act="real"><svg class="i" aria-hidden="true"><use href="#i-flat"/></svg>Real line</button><button id="undo" data-act="undo"><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button><button id="redo" data-act="redo"><svg class="i" aria-hidden="true"><use href="#i-redo"/></svg>Redo</button><button data-act="share"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Copy link</button></div>
 <canvas id="strip" class="sign"></canvas><div id="say" class="sign" role="status"></div>
 <section id="end"><div id="board" class="sign"><div><h2>Timetable<i lang="ga">Amchlár</i></h2><div id="rows"></div><div class="acts grid" style="display:flex"><button class="close" data-act="board"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Close</button></div></div></div></section>
-<script type="module" src="src/loading.js"></script><script type="module" src="src/main.js"></script></body></html>
+<script type="module" src="src/loading.js"></script><script type="module" src="src/main.js"></script><script src="https://haphfles.github.io/games/games.js" defer></script></body></html>
