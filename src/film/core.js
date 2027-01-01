@@ -31,7 +31,7 @@ export const U = {
   uSh0: u(null), uSh1: u(null), uShM0: u(new THREE.Matrix4()), uShM1: u(new THREE.Matrix4()),
   uFlashPos: u(V3()), uFlashCol: u(V3()), uWind: u(new THREE.Vector2(1.6, .7)),
   uWet: u(.45), uSnow: u(0), uRain: u(0), uFall: u(new THREE.Vector2()), uHaze: u(1), uMist: u(1), uNight: u(0), uCv: u(0), uSunR: u(V3(0, 1, 0)), uMoonR: u(V3(0, -1, 0)), uTorchP: u(V3()), uTorchD: u(V3(0, 0, -1)), uTorchK: u(0),
-  uAlt: u(0), uMistY: u(0), uAir: u(4e-5), uOrg: u(new THREE.Vector2()), uHour: u(12), tTop: u(null), uBend: u(1), tCld: u(null), uCld: u(V3(0, 0, 0)), uShK: u(.3), uShT: u(new THREE.Vector4()) /* one dot of each shadow map: in metres, then as a share of the map */, uBlk: u(0) /* 1: everything built of plain blocks. .3: only plain walls, roofs and sea */, uPlay: u(new THREE.Vector4()) /* playful looks: plain surfaces, flat light in two tones, gloss, brighter paint */,
+  uAlt: u(0), uMistY: u(0), uAir: u(4e-5), uOrg: u(new THREE.Vector2()), uHour: u(12), tTop: u(null), uBend: u(1), tCld: u(null), uCld: u(V3(0, 0, 0)), uShK: u(.3), uShT: u(new THREE.Vector4()) /* one dot of each shadow map: in metres, then as a share of the map */, uBlk: u(0) /* 1: everything built of plain blocks. .3: only plain walls, roofs and sea */, uDive: u(0) /* 1: the eye is under the sea */, uHull: u(new THREE.Matrix4()) /* from the world to the first carriage */, uFoam: u([new THREE.Vector4(), new THREE.Vector4()]) /* where the train breaks the surface: x, z, how much */, uPlay: u(new THREE.Vector4()) /* playful looks: plain surfaces, flat light in two tones, gloss, brighter paint */,
 };
 
 export const NOISE = /*glsl*/`
@@ -100,6 +100,11 @@ float shadow(vec3 w,vec3 n){
 uniform vec4 uShT;
 float tent(highp sampler2DShadow m,vec3 a,float t){ float s=0.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) s+=textureLod(m,a+vec3(float(x)*t,float(y)*t,0.),0.)*float((2-abs(x))*(2-abs(y))); return s/16.; }
 float hardSh(vec3 w,vec3 n){ float s=1.; vec3 a=(uShM0*vec4(w+n*uShT.x*1.6,1.)).xyz; if(all(lessThan(abs(a-.5),vec3(.485)))) s=tent(uSh0,a,uShT.z); else { a=(uShM1*vec4(w+n*uShT.y*1.6,1.)).xyz; if(all(lessThan(abs(a-.5),vec3(.49)))) s=tent(uSh1,a,uShT.w); } float e=clamp(fwidth(s)*.75,.03,.5); return smoothstep(.5-e,.5+e,s); }
+uniform float uDive;
+// under the sea: what the water itself looks like in a direction, how the light falls off with depth, and the net of light that the waves throw on everything
+vec3 wat(vec3 r){ float u=r.y*.5+.5; vec3 k=irr(vec3(0.,1.,0.))/PI*.75+uSunCol*.035; return dot(k,vec3(.3,.55,.15))*mix(vec3(.06,.62,.80),vec3(.95,4.6,4.1),pow(u,2.4)); }
+float caus(vec3 w){ vec2 p=w.xz+uSunDir.xz/max(.3,uSunDir.y)*-w.y; p+=.5*vec2(vq(p*.7+uTime*.3),vq(p*.7+9.-uTime*.26)); float a=1.-abs(vq(p*.62+uTime*.24)*2.-1.),b=1.-abs(vq(p*.95-vec2(.21,.17)*uTime+7.)*2.-1.); return a*b; } 
+vec3 wetL(vec3 w,vec3 n){ if(uDive<.5||w.y>0.) return vec3(1.); float c=caus(w); return 3.6*exp(w.y*vec3(.040,.014,.024))*vec3(1.02,1.02,.92)*(1.+smoothstep(-.1,.6,n.y)*(1.9*c*c*c*c*2.2-.30)*exp(w.y*.04)); }
 struct Surf{ vec3 alb; float rough; float metal; float ao; float trans; vec3 N; float spec; };
 float D_(float a,float nh){ float a2=a*a,d=nh*nh*(a2-1.)+1.; return a2/(PI*d*d); }
 float G_(float a,float nv,float nl){ float k=a*.5; return .25/((nv*(1.-k)+k)*(nl*(1.-k)+k)); }
@@ -131,7 +136,7 @@ ${AIR ? '  c+=fireGlow(w,s.N)*(s.alb*(1.-s.metal)+.02);\n' : ''}  return c; }
 `;
 
 // One recipe for everything. head/vert: how it is placed. surf: what it is made of, writing into s and emi. cut: where its shadow has holes. vm: how much of the picture's movement it follows (1 the land, .65 the train)
-export function make({ head = '', vert = '', decl = '', surf = '', cut = '', uniforms = {}, side = THREE.FrontSide, vm = '1.', defines = {}, flat, fdecl, plane, reach, own }) {
+export function make({ head = '', vert = '', decl = '', surf = '', cut = '', uniforms = {}, side = THREE.FrontSide, vm = '1.', defines = {}, flat, fdecl, plane, reach, own, raw }) {
   const mk = shadow => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: shadow ? THREE.DoubleSide : side, uniforms: { ...U, ...uniforms }, defines: { FRAG: 1, ...(LITE ? { LITE: 1 } : {}), ...defines, ...(shadow ? { SHADOW: 1 } : {}) },
     vertexShader: NOISE + `uniform vec3 uCamPos,uCamF; uniform vec2 uWind; uniform vec4 uGrow; uniform float uLaid,uNight; out vec3 vW,vN; ${head}
       void main(){ vec3 p=position,n=normal; ${vert} vW=(modelMatrix*vec4(p,1.)).xyz; vN=mat3(modelMatrix)*n; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
@@ -144,8 +149,8 @@ export function make({ head = '', vert = '', decl = '', surf = '', cut = '', uni
       void main(){ vec3 gn=normalize(vN),emi=vec3(0),V=normalize(uCamPos-vW); ${side === THREE.DoubleSide ? 'if(dot(gn,V)<0.) gn=-gn; ' : ''}float px=sqrt(length(dFdx(vW))*length(dFdy(vW))),dist=length(vW-uCamPos); Surf s; s.alb=vec3(.5); s.rough=.85; s.metal=0.; s.ao=1.; s.trans=0.; s.spec=1.; s.N=gn; ${surf}
       if(uBlk>.5){ s.N=gn; s.ao=1.; }
       if(uPlay.w>0.){ float l=dot(s.alb,vec3(.27,.60,.13)); vec3 a=max(vec3(0.),mix(vec3(l),s.alb,1.+.55*uPlay.w)); s.alb=min(vec3(.9),a*mix(1.,pow(max(l,.004),-.26)*.86,uPlay.w)); } if(uPlay.z>0.){ s.rough=mix(s.rough,min(s.rough,.42),uPlay.z*(1.-smoothstep(.93,.99,gn.y))); s.N=normalize(mix(s.N,gn,uPlay.z*.7)); }
-      { float wt=sat(uWet*1.7-.75); s.alb*=mix(1.,.62,wt*(1.-s.metal)); s.rough=mix(s.rough,s.rough*.42,wt*sat(.45+gn.y*.6)); } oC=vec4(min(shade(s,vW,gn)+emi,vec3(400.)),${vm}); }` });
-  const m = mk(false); m.userData = { depth: mk(true), flat: flat && make.flat ? () => { const f = make.flat({ head, vert, decl, uniforms, side, flat, fdecl, plane, reach, own }, flat.includes('/*ground*/')); f.userData.reach = reach; return f; } : null }; return m; // flat: the same thing for the flat look, made when it is first needed
+      { float wt=sat(uWet*1.7-.75); s.alb*=mix(1.,.62,wt*(1.-s.metal)); s.rough=mix(s.rough,s.rough*.42,wt*sat(.45+gn.y*.6)); } oC=vec4(min(shade(s,vW,gn)*wetL(vW,gn)${own ? '*(uDive>.5?.42:1.)' : ''}+emi,vec3(400.)),${vm}); }` });
+  const m = mk(false); m.userData = { depth: mk(true), flat: flat && make.flat ? () => { const f = make.flat({ head, vert, decl, uniforms, side, flat, fdecl, plane, reach, own, raw }, flat.includes('/*ground*/')); f.userData.reach = reach; return f; } : null }; return m; // flat: the same thing for the flat look, made when it is first needed
 }
 export const scene = new THREE.Scene(); scene.matrixWorldAutoUpdate = true;
 export const shadowed = []; // {mesh, level} level: 1 near only, 2 near+far
