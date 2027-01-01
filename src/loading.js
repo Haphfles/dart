@@ -1,7 +1,9 @@
 // Starts the tunnel before anything else is fetched, and puts the logo in its place. loading.to(0 to 1): how much of the game is here. await loading.out(): drive out into the open.
-import { logo } from './logo.js'; import { tunnel } from './tunnel.js';
-document.querySelector('#title h1').innerHTML = logo(window.LOOK);
+// However fast the game arrives, the tunnel has its moment: first only the dark and the lamps, then the name is laid from left to right like track, then the way out. A key or a tap goes straight out once the game is ready.
+import { logo } from './logo.js'; import { tunnel, STAY } from './tunnel.js';
+const h1 = document.querySelector('#title h1'), born = performance.now(); h1.innerHTML = `<span class="lay"><span>${logo(window.LOOK)}</span></span>`; h1.firstChild.addEventListener('animationend', e => { if (e.target === h1.firstChild) h1.firstChild.className = ''; }); /* two boxes sliding against each other: this stays smooth even while the game is being built */
+let skip; const hurry = new Promise(r => { skip = r; }), key = e => { if (e.metaKey || e.ctrlKey || e.altKey) return; e.stopPropagation(); skip(); }; addEventListener('keydown', key, true); addEventListener('pointerdown', skip);
 const c = document.querySelector('#load canvas'), W = innerWidth, H = innerHeight, d = Math.min(devicePixelRatio, 2, Math.sqrt(1.9e6 / (W * H))); const flat = window.LOOK === 'blocks'; let end; const gone = new Promise(r => { end = r; }); let send;
 if (c.transferControlToOffscreen && window.Worker) { const w = new Worker(new URL('./tunnel.js', import.meta.url), { type: 'module' }), o = c.transferControlToOffscreen(); w.onmessage = () => { end(); setTimeout(() => w.terminate(), 500); }; w.onerror = () => end(); w.postMessage({ canvas: o, W, H, d, flat }, [o]); send = m => w.postMessage(m); }
 else { const a = tunnel(c, W, H, d, end, flat); send = async m => (m.out ? (await a).out() : (await a).to(m.to)); }
-window.loading = { to(p) { send({ to: p }); }, out() { send({ out: 1 }); return Promise.race([gone, new Promise(r => setTimeout(r, 6000))]); } };
+window.loading = { to(p) { send({ to: p }); }, async out() { await Promise.race([hurry, new Promise(r => setTimeout(r, Math.max(0, STAY * 1000 - (performance.now() - born))))]); send({ out: 1 }); await Promise.race([gone, new Promise(r => setTimeout(r, 7000))]); removeEventListener('keydown', key, true); removeEventListener('pointerdown', skip); } };
