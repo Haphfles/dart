@@ -131,7 +131,7 @@ ${AIR ? '  c+=fireGlow(w,s.N)*(s.alb*(1.-s.metal)+.02);\n' : ''}  return c; }
 `;
 
 // One recipe for everything. head/vert: how it is placed. surf: what it is made of, writing into s and emi. cut: where its shadow has holes. vm: how much of the picture's movement it follows (1 the land, .65 the train)
-export function make({ head = '', vert = '', decl = '', surf = '', cut = '', uniforms = {}, side = THREE.FrontSide, vm = '1.', defines = {} }) {
+export function make({ head = '', vert = '', decl = '', surf = '', cut = '', uniforms = {}, side = THREE.FrontSide, vm = '1.', defines = {}, flat, fdecl, plane, reach, own }) {
   const mk = shadow => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: shadow ? THREE.DoubleSide : side, uniforms: { ...U, ...uniforms }, defines: { FRAG: 1, ...(LITE ? { LITE: 1 } : {}), ...defines, ...(shadow ? { SHADOW: 1 } : {}) },
     vertexShader: NOISE + `uniform vec3 uCamPos,uCamF; uniform vec2 uWind; uniform vec4 uGrow; uniform float uLaid,uNight; out vec3 vW,vN; ${head}
       void main(){ vec3 p=position,n=normal; ${vert} vW=(modelMatrix*vec4(p,1.)).xyz; vN=mat3(modelMatrix)*n; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
@@ -145,7 +145,7 @@ export function make({ head = '', vert = '', decl = '', surf = '', cut = '', uni
       if(uBlk>.5){ s.N=gn; s.ao=1.; }
       if(uPlay.w>0.){ float l=dot(s.alb,vec3(.27,.60,.13)); vec3 a=max(vec3(0.),mix(vec3(l),s.alb,1.+.55*uPlay.w)); s.alb=min(vec3(.9),a*mix(1.,pow(max(l,.004),-.26)*.86,uPlay.w)); } if(uPlay.z>0.){ s.rough=mix(s.rough,min(s.rough,.42),uPlay.z*(1.-smoothstep(.93,.99,gn.y))); s.N=normalize(mix(s.N,gn,uPlay.z*.7)); }
       { float wt=sat(uWet*1.7-.75); s.alb*=mix(1.,.62,wt*(1.-s.metal)); s.rough=mix(s.rough,s.rough*.42,wt*sat(.45+gn.y*.6)); } oC=vec4(min(shade(s,vW,gn)+emi,vec3(400.)),${vm}); }` });
-  const m = mk(false); m.userData = { depth: mk(true) }; return m;
+  const m = mk(false); m.userData = { depth: mk(true), flat: flat && make.flat ? () => { const f = make.flat({ head, vert, decl, uniforms, side, flat, fdecl, plane, reach, own }, flat.includes('/*ground*/')); f.userData.reach = reach; return f; } : null }; return m; // flat: the same thing for the flat look, made when it is first needed
 }
 export const scene = new THREE.Scene(); scene.matrixWorldAutoUpdate = true;
 export const shadowed = []; // {mesh, level} level: 1 near only, 2 near+far
@@ -159,3 +159,6 @@ export function passMat(frag, uniforms = {}, defines = {}, opts = {}) {
   return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { FRAG: 1, ...defines }, uniforms: { ...U, ...uniforms }, depthTest: false, depthWrite: false, vertexShader: 'out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'in vec2 vUv; layout(location=0) out highp vec4 oC;\n' + frag, ...opts });
 }
 export function RT(w, h, o = {}) { return new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, ...o }); }
+
+// a ball round a shape, from its box: quicker than measuring every corner twice
+export function ball(g) { const p = g.attributes.position.array, a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { const v = p[i + k]; if (v < a[k]) a[k] = v; if (v > b[k]) b[k] = v; } g.boundingSphere = p.length ? new THREE.Sphere(V3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2) : new THREE.Sphere(V3(), -1); return g; }

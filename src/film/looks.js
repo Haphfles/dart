@@ -1,4 +1,4 @@
-// Ways of showing the same world. L changes over, ?look=blocks, manga, comic, poster or paint starts with one, and the choice is remembered. A look sets how hard the light falls, how the lens behaves and how the print is graded.
+// Ways of showing the same world. L changes over, ?look=paint or blocks starts with one, and the choice is remembered. A look sets how hard the light falls, how the lens behaves and how the print is graded.
 import * as THREE from 'three';
 import { U, LITE, NOISE, passMat, pass, RT, V3, lerp, clamp, sstep } from './core.js';
 const ORG = { x: 0, z: 0 };
@@ -6,18 +6,15 @@ const ORG = { x: 0, z: 0 };
 // film: [saturation, contrast, vignette, grain]. lens: [halation, streaks, picture shape or 0, silver kept in the print]. lo, hi: tint of shadows and lights. base: how much of the everyday grade stays
 // old: a worn cinema lens and real film, 0 to 1 each: [how far straight lines bend, colour fringes, smears and dust on the glass, grain, specks and faded blacks]
 export const LOOKS = {
-  blocks: { label: 'Blocks', amb: 1.1, sun: [1.22, 1.12, .98], cloud: -.1, floor: 1, haze: .55, ev: .30, fov: 0, film: [1, 1, 0, 0], lens: [0, 0, 0, 0], lo: [0, 0, 0], hi: [0, 0, 0], base: 0, play: 'blocks', draw: [1, 1, 0, 0], block: 1, blur: 0 },
-  manga: { label: 'Manga', amb: 1.1, sun: [1.2, 1.2, 1.2], cloud: -.1, floor: .8, haze: .6, ev: .45, fov: 0, film: [1, 1, 0, 0], lens: [0, 0, 0, 0], lo: [0, 0, 0], hi: [0, 0, 0], base: 0, play: 'manga', draw: [1, 1, 0, .8], ink: 1.7, block: .3, blur: 0 },
-  comic: { label: 'Comic', amb: 1.15, sun: [1.25, 1.14, .98], cloud: -.1, floor: .7, haze: .5, ev: .5, fov: 0, film: [1.02, 1, 0, 0], lens: [0, 0, 0, 0], lo: [0, 0, 0], hi: [0, 0, 0], base: 0, play: 'comic', draw: [1, 1, 0, 1], ink: 1.35 },
-  poster: { label: 'Poster', amb: 1.05, sun: [1.32, 1.12, .92], cloud: -.1, floor: .7, haze: .9, ev: .42, fov: 0, film: [1, 1, 0, 0], lens: [0, 0, 0, 0], lo: [0, 0, 0], hi: [0, 0, 0], base: 0, play: 'poster', draw: [1, 1, 0, .7], cut: 1 },
   paint: { label: 'Painting', amb: .78, sun: [1.34, 1.18, .96], cloud: .18, floor: .08, haze: 1.2, ev: .12, fov: -3, film: [1.06, 1.02, 0, 0], lens: [.2, 0, 0, 0], lo: [0, 0, 0], hi: [0, 0, 0], base: .3, paint: true },
+  blocks: { label: 'Blocks', amb: 1.1, sun: [1.22, 1.12, .98], cloud: -.1, floor: 1, haze: .55, ev: .30, fov: 0, film: [1, 1, 0, 0], lens: [0, 0, 0, 0], lo: [0, 0, 0], hi: [0, 0, 0], base: 0, draw: [1, 1, 0, 0], block: 1, blur: 0 },
 };
 for (const k in LOOKS) { LOOKS[k].old ||= [0, 0, 0, 0]; LOOKS[k].draw ||= [0, 0, 0, 0]; }
 const KEYS = Object.keys(LOOKS), store = { get: () => { try { return localStorage.getItem('dartx-look'); } catch { return null; } }, set: k => { try { localStorage.setItem('dartx-look', k); } catch { } } };
 const S = 512, W = 16384; // the cloud shadows: dots, and metres across
 export class Looks {
   constructor(r, post, ask) {
-    this.r = r; this.post = post; const g = v => ({ value: v }); this.k = LOOKS[ask] ? ask : LOOKS[store.get()] ? store.get() : 'paint'; this.fixed = !!LOOKS[ask]; store.set(this.k); const L = this.L; this.now = { amb: L.amb, cloud: L.cloud, floor: L.floor, haze: L.haze, ev: L.ev, fov: L.fov, base: L.base, sun: [...L.sun], film: [...L.film], lens: [...L.lens], lo: [...L.lo], hi: [...L.hi], old: [...L.old] }; this.dress();
+    this.r = r; this.post = post; const g = v => ({ value: v }); this.k = LOOKS[ask] ? ask : 'paint' /* index.html decides which one to open with */; this.fixed = !!LOOKS[ask]; store.set(this.k); const L = this.L; this.now = { amb: L.amb, cloud: L.cloud, floor: L.floor, haze: L.haze, ev: L.ev, fov: L.fov, base: L.base, sun: [...L.sun], film: [...L.film], lens: [...L.lens], lo: [...L.lo], hi: [...L.hi], old: [...L.old] }; this.dress();
     this.cu = { uAt: g(new THREE.Vector2()), uTh: g(.6) }; this.cm = passMat(NOISE + 'uniform vec2 uAt,uWind; uniform float uTh; void main(){ vec2 p=(uAt+vUv*' + W + '.)/1300.+uWind*uTime*.004+vec2(3.1,8.4); p+=.10*(vec2(vq(p*3.1),vq(p*3.1+9.))-.5); float n=fbm2(p)*.93+(vq(p*13.)-.5)*.055+(vq(p*27.)-.5)*.03; oC=vec4(smoothstep(uTh+.055,uTh-.055,n)); }', this.cu); this.crt = RT(S, S, { type: THREE.UnsignedByteType }); U.tCld.value = this.crt.texture; this.n = 0; this.c = new THREE.Vector2();
     this.show = this.open = 0; this.oil = null; this.say = () => { };
   }

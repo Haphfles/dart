@@ -2,17 +2,24 @@
 import * as THREE from 'three';
 import { BAY, clamp, ground, hill } from './bay.js';
 import { U, LITE, V3, add, make, scene } from './film/core.js';
-import { GROW } from './film/build.js';
+import { GROW, houseMat } from './film/build.js'; import { flatOf, flatHouse } from './flat.js'; make.flat = flatOf; houseMat.flat = flatHouse;
 export { LITE, U as G, make, add, scene, GROW };
 Object.assign(U, { uSD: { value: null }, uMask: { value: null }, uRoad: { value: null }, uWH: { value: new THREE.Vector2(1, 1) }, uGrow: { value: new THREE.Vector4(0, 0, 1e5, 0) }, uLaid: { value: 1e6 } });
-export const TIMES = [{ name: 'First DART', hour: 6.72, sky: 'clear' }, { name: 'Midday', hour: 10.6, sky: 'cloud' }, { name: 'Golden hour', hour: 16.9, sky: 'clear' }, { name: 'Last DART', hour: 21.6, sky: 'clear' }];
+export const TIMES = [{ name: 'Sunset', hour: 18.8, sky: 'clear' }, { name: 'Last DART', hour: 21.6, sky: 'clear' }, { name: 'First DART', hour: 6, sky: 'clear' }, { name: 'Afternoon', hour: 16.9, sky: 'clear' }];
 // heights of roofs, woods and ground, so that hills and streets far off still throw their shadows
 export function makeMaps() { U.uSD.value = BAY.tSD; U.uMask.value = BAY.tMask; U.uRoad.value = BAY.tRoad; U.uWH.value.set(BAY.W, BAY.H); const w = BAY.W / 8, h = BAY.H / 8, D = new Uint16Array(w * h * 2), g = new Float32Array(w * h), t = new Float32Array(w * h), f = THREE.DataUtils.toHalfFloat; for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) { const x = k * 8 + 4 - BAY.W / 2, z = j * 8 + 4 - BAY.H / 2; g[i] = Math.max(0, ground(x, z)); t[i] = g[i] + (BAY.M[0][(j * BAY.mh / h | 0) * BAY.mw + (k * BAY.mw / w | 0)] > 110 ? 5 : 0); }
   const H = BAY.houses; for (let i = 0; i < H.n; i++) { const a = H.a[i] / 255 * Math.PI, c = Math.cos(a), s = Math.sin(a), l = H.l[i] / 8, b = H.w[i] / 8; for (let u = -l; u <= l; u += Math.min(l, 6) || 1) for (let v = -b; v <= b; v += Math.min(b, 6) || 1) { const k = (H.x[i] + u * c - v * s + BAY.W / 2) / 8 | 0, q = (H.z[i] + u * s + v * c + BAY.H / 2) / 8 | 0; if (k >= 0 && q >= 0 && k < w && q < h) t[q * w + k] = Math.max(t[q * w + k], g[q * w + k] + H.h[i] / 2 + 1); } }
   for (let i = 0; i < w * h; i++) { D[i * 2] = f(t[i]); D[i * 2 + 1] = f(g[i]); } const x = new THREE.DataTexture(D, w, h, THREE.RGFormat, THREE.HalfFloatType); x.magFilter = x.minFilter = THREE.LinearFilter; x.needsUpdate = true; U.tTop.value = x; }
 const MAPS = 'uniform sampler2D uSD,uMask,uRoad; float shoreAt(vec2 q){ return (textureLod(uSD,q,0.).r*255.-128.)*.8; }';
+// the flat look: plain shapes with clean edges, one colour each
+const FLAND = `/*ground*/ vec2 p=vW.xz,q=p/uWH+.5; vec2 sq=textureLod(uSD,q,0.).rg; float sd=(sq.r*255.-128.)*.8,qy=step(.5,sq.g),H=vW.y; vec4 M=textureLod(uMask,q,0.); float town=A(.13,M.g)*step(n.y,2.),rd=textureLod(uRoad,q,max(0.,log2(max(px,.01)/3.2)-.3)).r*25.5-6.;
+  c=C3(148.,186.,108.); { vec2 f=mat2(.94,.34,-.34,.94)*p/72.,i=floor(f),z=f-i; float h=h21(i),v=h21(i+19.),m=.35+.3*v,x=h>.5?z.x:z.y,id=h21(i*2.+step(m,x)+7.),ed=min(min(min(z.x,1.-z.x),min(z.y,1.-z.y)),abs(x-m))*72.,s=smoothstep(3.2,1.2,px); vec3 a=id<.34?C3(168.,198.,112.):id<.58?C3(222.,206.,132.):id<.8?C3(136.,176.,104.):C3(184.,204.,124.); a=mix(C3(166.,192.,112.),a,s); a=mix(a,C3(104.,148.,92.),(1.-A(1.1,ed))*s); c=mix(c,a,A(.42,M.a)); }
+  c=mix(c,C3(228.,216.,196.),town); c=mix(c,C3(156.,196.,112.),A(.4,M.b)); c=mix(c,C3(98.,146.,104.),A(.4,M.r)); c=mix(c,C3(170.,138.,158.),A(62.,H+6.*sin(p.x*.02)+5.*sin(p.y*.027))); c=mix(c,C3(178.,168.,166.),(1.-A(.80,n.y))*step(3.,sd));
+  c=mix(c,C3(250.,226.,176.),(1.-qy)*(1.-A(8.,sd))*(1.-A(3.,H))); c=mix(c,C3(206.,200.,192.),qy*(1.-A(15.,sd))); c=mix(c,C3(240.,234.,222.),(1.-A(1.7,rd))*town); c=mix(c,C3(122.,128.,150.),(1.-A(0.,rd))*A(1.,sd));
+  float wet=1.-A(mix(.2,1.,qy),sd); float slo=0.; { vec2 e=12./uWH; vec2 a=clamp(q,.002,.998); slo=length(vec2(textureLod(uSD,a+vec2(e.x,0.),0.).r-textureLod(uSD,a-vec2(e.x,0.),0.).r,textureLod(uSD,a+vec2(0.,e.y),0.).r-textureLod(uSD,a-vec2(0.,e.y),0.).r))*255.*.8/24.; slo=smoothstep(.4,.7,slo); } c=mix(c,sea(sd,p,slo)/max(vec3(.02),tone(vec3(1.),n,vW)),wet);`;
+const FSEA = `/*ground*/ vec2 q=vW.xz,uv=q/uWH+.5; float sd=uv.x>1.?-110.:shoreAt(clamp(uv,.0005,.9995)); if(sd>2.) discard; float slo=0.; { vec2 e=12./uWH; vec2 a=clamp(uv,.002,.998); slo=length(vec2(textureLod(uSD,a+vec2(e.x,0.),0.).r-textureLod(uSD,a-vec2(e.x,0.),0.).r,textureLod(uSD,a+vec2(0.,e.y),0.).r-textureLod(uSD,a-vec2(0.,e.y),0.).r))*255.*.8/24.; slo=smoothstep(.4,.7,slo); } c=sea(sd,q,slo); k=1.;`;
 // ---- the land: fields, moor, woods, towns, rock and strand
-export const landMat = () => make({ decl: MAPS + `
+export const landMat = () => make({ flat: FLAND, fdecl: MAPS + 'uniform vec2 uWH;', decl: MAPS + `
   vec3 moor(vec2 g,float y){ float n1=fbm2(g/37.),n2=fbm2(g/6.3+5.),n3=fbm2(g/170.+9.); float hi=smoothstep(34.,96.,y+(n3-.5)*70.); vec3 past=mix(vec3(.056,.088,.020),vec3(.100,.120,.036),n1),sedge=mix(vec3(.115,.098,.036),vec3(.165,.128,.056),n2),heath=mix(vec3(.050,.036,.022),vec3(.088,.062,.040),n2),fern=vec3(.125,.062,.022); vec3 c=mix(past,mix(sedge,heath,smoothstep(.40,.60,n1*.5+n3*.5+(n2-.5)*.25)),hi); c=mix(c,fern,.75*smoothstep(.56,.68,fbm2(g/71.+20.))*smoothstep(16.,45.,y)); c=mix(c,vec3(.20,.155,.030),.55*smoothstep(.60,.70,fbm2(g/19.+50.))*smoothstep(14.,40.,y)*(1.-hi)); return c*(.75+.5*n2); }
   float bx(vec2 q,vec2 h,float a){ vec2 d=abs(q)-h; return smoothstep(a,-a,max(d.x,d.y)); }`,
   surf: `vec2 p=vW.xz,q=p/uWH+.5; vec2 sq=textureLod(uSD,q,0.).rg; float sd=(sq.r*255.-128.)*.8,qy=step(.5,sq.g); if(sd<mix(-.7,1.,qy)) discard; vec4 M=textureLod(uMask,q+(vec2(fbm2(p/40.),fbm2(p/40.+7.))-.5)*.004,0.); float H=vW.y,n1=fbm2(p/23.+3.),n2=fbm2(p/5.1+11.),fine=smoothstep(60.,18.,dist); vec3 gw=vW,bump=vec3(0); s.rough=.9;
@@ -49,13 +56,13 @@ export const landMat = () => make({ decl: MAPS + `
   s.alb=c; s.ao=ao; s.N=normalize(gn-(bump-gn*dot(bump,gn)));` });
 // ---- the sea: wind on it, shallows, and foam along the shore
 export function makeSea() {
-  const g = new THREE.PlaneGeometry(2, 2, 1, 1).rotateX(-Math.PI / 2), m = make({ vert: 'p=vec3(uCamPos.x+position.x*26000.,0.,uCamPos.z+position.z*26000.); n=vec3(0.,1.,0.);', decl: MAPS + 'float cube(float x){ return x*x*x; }',
+  const g = new THREE.PlaneGeometry(2, 2, 1, 1).rotateX(-Math.PI / 2), m = make({ vert: 'p=vec3(uCamPos.x+position.x*26000.,0.,uCamPos.z+position.z*26000.); n=vec3(0.,1.,0.);', flat: FSEA, fdecl: MAPS + 'uniform vec2 uWH;', decl: MAPS + 'float cube(float x){ return x*x*x; }',
     surf: `vec2 q=vW.xz,uv=q/uWH+.5; float sd=shoreAt(clamp(uv,.0005,.9995)); if(uv.x>1.) sd=-110.; if(sd>.9) discard; float dp=max(0.,-sd),t=uTime,open_=.45+.55*smoothstep(8.,75.,dp),wi=length(uWind)*.55,a=mix(.30,1.,open_)*wi;
     vec4 A=fbmd(vec3(q.x-uWind.x*t*.8,t*1.7,q.y-uWind.y*t*.8)/31.,px/31.,3,.5),B=fbmd(vec3(q.x*1.2+q.y*.5-uWind.x*t*.5,t*1.1,q.y*1.1-q.x*.4)/5.7,px/5.7,5,.62); vec2 sl=(A.yw*.075*open_+B.yw*.13)*a; s.spec=.55; s.N=normalize(vec3(-sl.x,1.,-sl.y)); float gust=fbm2(q/330.+t*.002); s.rough=mix(.09,.34,smoothstep(.02,9.,px)*min(1.,a+.2))*(.8+.4*gust);
     vec3 deep=mix(vec3(.004,.016,.024),vec3(.006,.026,.030),gust),shal=vec3(.055,.120,.095); s.alb=mix(shal,deep,1.-exp(-dp/34.));
     float n=fbm2(q*.21+t*.06),n2=fbm2(q*1.3-t*.13),run=.5+.5*sin(dp*.34+t*.85+(vq(q/19.)-.5)*9.),fo=smoothstep(.72,1.,run)*exp(-dp/15.)*smoothstep(.36,.58,n)+smoothstep(3.6,.4,dp+(n-.5)*4.); fo+=wi*open_*smoothstep(.68,.80,fbm2((q-uWind*t*.8)*vec2(.12,.36)))*.7*smoothstep(.45,.62,gust+.05); fo=sat(fo)*mix(smoothstep(.30,.62,n2),.55,smoothstep(.3,2.5,px)); s.alb=mix(s.alb,vec3(.62,.66,.66),fo); s.rough=mix(s.rough,.75,fo); s.spec=mix(s.spec,.3,fo);
     if(uBlk>.1){ vec2 e=floor(q/6.); float d=max(0.,-shoreAt(clamp((e+.5)*6./uWH+.5,.0005,.9995))); if(uv.x>1.) d=110.; s.alb=d<9.?vec3(.200,.560,.560):d<34.?vec3(.090,.400,.500):vec3(.045,.265,.425); if(d<26.&&fract(d*.055-t*.10+h21(floor(e/3.))*.25)<.10||d<1.5) s.alb=vec3(.86,.90,.90); s.N=vec3(0.,1.,0.); s.rough=1.; }` });
-  const o = add(new THREE.Mesh(g, m), 0); o.renderOrder = 6; return o; }
+  const o = add(new THREE.Mesh(g, m), 0); o.renderOrder = 6; o.userData.kind = 'ground'; return o; }
 // ---- painted steel, concrete and stone. c4: colour, then a number: whole hundred thousands say 1 it glows, 2 it is bare metal
 export const PAINT = `float k0=fbm2(vec2(vW.x+vW.z,vW.y*.35)*.9),k1=px<.12?fbm2(vec2(vW.x-vW.z*.8,vW.y)*7.):.5,run=vq(vec2((vW.x+vW.z)*2.6,vW.y*.16)); s.alb=col*(.80+.40*k0)*(.86+.28*k1); s.alb=mix(s.alb,s.alb*vec3(.62,.58,.50),smoothstep(.55,.85,run)*(1.-abs(gn.y))*.55);`;
 export const clear = (k, a, b) => clamp((k - a) / (b - a), 0, 1), top = hill;
